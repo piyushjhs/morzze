@@ -4,7 +4,6 @@ import jwt from "jsonwebtoken";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { BASE_AUTH_API_URL } from "@/env";
 
 type CognitoIdTokenPayload = {
   email?: string;
@@ -16,7 +15,7 @@ function isJwtLike(token: string) {
   return token.split(".").length === 3;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const cookieStore = await cookies(); 
 
   let accessToken = cookieStore.get("accessToken")?.value;
@@ -31,7 +30,7 @@ export async function GET() {
 
   if (!isJwtLike(accessToken) && refreshToken) {
     try {
-      const refreshRes = await fetch(`${BASE_AUTH_API_URL}/refersh-token`, {
+      const refreshRes = await fetch(new URL("/api/auth/refersh-token", req.url), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

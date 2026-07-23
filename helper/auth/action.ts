@@ -21,12 +21,36 @@ export type AuthSessionResponse = {
   };
 };
 
+function authUrl(endpoint: string) {
+  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const fallbackBase = "/api/auth";
+  const configuredBase = BASE_AUTH_API_URL?.trim();
+
+  if (!configuredBase) {
+    return `${fallbackBase}${normalizedEndpoint}`;
+  }
+
+  try {
+    const url = new URL(configuredBase);
+
+    if (url.pathname === "/" || url.pathname === "") {
+      url.pathname = "/api/auth";
+    } else {
+      url.pathname = url.pathname.replace(/\/$/, "");
+    }
+
+    return `${url.toString().replace(/\/$/, "")}${normalizedEndpoint}`;
+  } catch {
+    return `${configuredBase.replace(/\/$/, "")}${normalizedEndpoint}`;
+  }
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit
 ): Promise<ApiResponse<T>> {
   try {
-    const res = await fetch(`${BASE_AUTH_API_URL}${endpoint}`, {
+    const res = await fetch(authUrl(endpoint), {
       headers: {
         "Content-Type": "application/json",
       },

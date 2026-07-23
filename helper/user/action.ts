@@ -3,7 +3,7 @@
 import { db } from "@/db";
 import { address, subscriptionPayment, users } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import jwt from "jsonwebtoken";
 import { emailRegex } from "@/const/globalconst";
@@ -79,8 +79,41 @@ async function refreshUserTokens() {
   if (!refreshToken || !idToken) return null;
 
   try {
+    const authBaseUrl = process.env.NEXT_PUBLIC_BASE_AUTH_API_URL?.trim();
+    let refreshUrl: string;
 
-    const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_AUTH_API_URL}/refersh-token`, {
+    if (authBaseUrl) {
+      try {
+        const url = new URL(authBaseUrl);
+
+        if (url.pathname === "/" || url.pathname === "") {
+          url.pathname = "/api/auth";
+        } else {
+          url.pathname = url.pathname.replace(/\/$/, "");
+        }
+
+        refreshUrl = `${url.toString().replace(/\/$/, "")}/refersh-token`;
+      } catch {
+        const headerStore = await headers();
+        const protocol = headerStore.get("x-forwarded-proto") ?? "http";
+        const host = headerStore.get("host");
+        const relativeBase = authBaseUrl.replace(/\/$/, "");
+
+        if (!host) return null;
+
+        refreshUrl = `${protocol}://${host}${relativeBase}/refersh-token`;
+      }
+    } else {
+      const headerStore = await headers();
+      const protocol = headerStore.get("x-forwarded-proto") ?? "http";
+      const host = headerStore.get("host");
+
+      if (!host) return null;
+
+      refreshUrl = `${protocol}://${host}/api/auth/refersh-token`;
+    }
+
+    const res = await fetch(refreshUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
